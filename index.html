@@ -3,105 +3,763 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Games Hub</title>
+    <title>CRT Games Hub</title>
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
     <style>
         body {
-            background: linear-gradient(135deg, #370daa, #003607);
+            background: radial-gradient(circle at 50% 20%, #24126b 0%, #0b0724 55%, #021408 100%);
             min-height: 100vh;
             font-family: 'Orbitron', 'Inter', 'Gill Sans', sans-serif;
             overflow-x: hidden;
             position: relative;
+            user-select: none;
         }
+
         /* Starry background animation */
         .stars {
             position: fixed;
-            top: 0;
-            left: 0;
+            inset: 0;
             width: 100%;
             height: 100%;
             pointer-events: none;
-            background: transparent;
-            z-index: -1;
+            z-index: 0;
         }
+
         .star {
             position: absolute;
             background: #a7f3d0;
             border-radius: 50%;
             animation: twinkle 5s infinite alternate;
         }
+
         @keyframes twinkle {
-            0% { opacity: 0.3; transform: scale(0.5); }
-            100% { opacity: 1; transform: scale(1); }
+            0% { opacity: 0.25; transform: scale(0.5); }
+            100% { opacity: 1; transform: scale(1.1); }
         }
-        .game-link {
-            transition: all 0.3s ease;
-            box-shadow: 0 0 15px rgba(99, 243, 176, 0.5);
-            border: 2px solid #4b2bac;
-            background: #1e1b4b;
+
+        /* WebGL CRT Post-Processing Canvas */
+        #crt-shader-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 40;
+            display: none;
         }
-        .game-link:hover {
-            transform: translateY(-2px) scale(1.03);
-            box-shadow: 0 0 25px rgba(0, 140, 255, 0.8), 0 0 50px rgba(167, 139, 250, 0.5);
-            background: linear-gradient(45deg, #6c3dee, #4aded2);
-            color: #e3f4ff;
+
+        body.crt-enabled #crt-shader-canvas {
+            display: block;
         }
+
+        .hub-layer {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+        }
+
         h1 {
-            text-shadow: 0 0 20px rgba(167, 139, 250, 0.8);
-            animation: pulse 2s infinite;
+            text-shadow:
+                0 0 18px rgba(167, 139, 250, 0.85),
+                0 0 36px rgba(52, 211, 153, 0.35);
+            animation: titlePulse 2.4s ease-in-out infinite;
             color: #a7f3d0;
         }
-        @keyframes pulse {
-            0% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-            100% { transform: scale(1); }
+
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+
+        /* Horizontal Carousel Track */
+        .carousel-viewport {
+            position: relative;
+            width: 100%;
+            overflow-x: auto;
+            overflow-y: visible;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 28px 18vw 40px 18vw;
+            cursor: grab;
+        }
+
+        .carousel-viewport::-webkit-scrollbar {
+            display: none;
+        }
+
+        .carousel-viewport.dragging {
+            cursor: grabbing;
+            scroll-behavior: auto;
+        }
+
+        .carousel-track {
+            display: flex;
+            gap: 28px;
+            width: max-content;
+            align-items: stretch;
+        }
+
+        .game-card {
+            flex: 0 0 290px;
+            width: 290px;
+            border-radius: 16px;
+            border: 2px solid #4b2bac;
+            background: rgba(24, 20, 72, 0.92);
+            box-shadow: 0 0 16px rgba(99, 243, 176, 0.25);
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            outline: none;
+        }
+
+        .game-card:hover,
+        .game-card.is-selected {
+            transform: translateY(-8px) scale(1.04);
+            border-color: #6ee7b7;
+            box-shadow:
+                0 0 24px rgba(0, 212, 255, 0.65),
+                0 0 48px rgba(167, 139, 250, 0.45);
+            background: linear-gradient(160deg, rgba(76, 44, 184, 0.95), rgba(14, 116, 144, 0.88));
+        }
+
+        .game-thumb-wrap {
+            position: relative;
+            width: 100%;
+            height: 175px;
+            background: #09071a;
+            border-bottom: 2px solid rgba(110, 231, 183, 0.25);
+            overflow: hidden;
+        }
+
+        .game-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .game-thumb-fallback {
+            width: 100%;
+            height: 100%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            color: #6ee7b7;
+            background: repeating-linear-gradient(
+                45deg,
+                rgba(75, 43, 172, 0.35),
+                rgba(75, 43, 172, 0.35) 10px,
+                rgba(16, 185, 129, 0.15) 10px,
+                rgba(16, 185, 129, 0.15) 20px
+            );
+        }
+
+        .nav-arrow-btn {
+            background: rgba(30, 27, 75, 0.88);
+            border: 2px solid #5b3cc4;
+            color: #a7f3d0;
+            transition: all 0.2s ease;
+        }
+
+        .nav-arrow-btn:hover {
+            border-color: #6ee7b7;
+            box-shadow: 0 0 16px rgba(110, 231, 183, 0.5);
+            transform: scale(1.06);
+        }
+
+        #game-stage {
+            border: 2px solid rgba(110, 231, 183, 0.45);
+            background: rgba(10, 8, 32, 0.94);
+            box-shadow: 0 0 35px rgba(99, 243, 176, 0.22);
+        }
+
+        #game-mount {
+            min-height: 440px;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Full-screen game stage when visible */
+        #game-stage:not(.hidden) {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            max-width: none;
+            border-radius: 0;
+            z-index: 25;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #game-stage:not(.hidden) #game-mount {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
         }
     </style>
 </head>
-<body class="flex flex-col items-center justify-center text-gray-100">
-    <div class="stars">
-        <script>
-            // Generate random stars for background
-            for (let i = 0; i < 100; i++) {
-                const star = document.createElement('div');
-                star.className = 'star';
-                star.style.width = `${Math.random() * 3}px`;
-                star.style.height = star.style.width;
-                star.style.left = `${Math.random() * 100}%`;
-                star.style.top = `${Math.random() * 100}%`;
-                star.style.animationDelay = `${Math.random() * 5}s`;
-                document.querySelector('.stars').appendChild(star);
+<body class="crt-enabled text-gray-100">
+    <!-- Fallback JSON manifest of games, script locations, and thumbnail images -->
+    <script id="games-manifest" type="application/json">
+    {
+        "games": [
+            {
+                "id": "snake",
+                "name": "Snake",
+                "script": "games/snake.js",
+                "image": "media/snake.png",
+                "hasImage": true
+            },
+            {
+                "id": "space_invaders",
+                "name": "Space Invaders",
+                "script": "games/space_invaders.js",
+                "image": "media/space_invaders.png",
+                "hasImage": true
+            },
+            {
+                "id": "brick_blaster",
+                "name": "Brick Blaster",
+                "script": "games/brick_blaster.js",
+                "image": "media/brick_blaster.png",
+                "hasImage": true
+            },
+            {
+                "id": "zuma",
+                "name": "Cannon roller",
+                "script": "games/zuma.js",
+                "image": "media/zuma.png",
+                "hasImage": true
+            },
+            {
+                "id": "surfer",
+                "name": "Surfer",
+                "script": "games/surfer.js",
+                "image": "media/surfer.png",
+                "hasImage": true
             }
-        </script>
+        ]
+    }
+    </script>
+
+    <!-- Starry background -->
+    <div class="stars" id="stars-layer"></div>
+
+    <!-- WebGL CRT Shader Canvas -->
+    <canvas id="crt-shader-canvas"></canvas>
+
+    <div class="hub-layer flex flex-col items-center justify-between py-8 px-4">
+        <!-- Top bar with CRT toggle -->
+        <div class="w-full max-w-6xl flex justify-end mb-2">
+            <button
+                id="crt-toggle"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs tracking-wider uppercase border border-emerald-400 border-opacity-50 bg-indigo-950 bg-opacity-80 text-emerald-300 hover:bg-opacity-100 transition"
+            >
+                CRT Shader: ON
+            </button>
+        </div>
+
+        <!-- Hub View -->
+        <main id="hub-view" class="w-full max-w-6xl flex flex-col items-center my-auto">
+            <h1 class="text-4xl sm:text-6xl font-bold text-center mb-4">Games Hub</h1>
+            <p class="text-xs sm:text-sm text-emerald-200 text-opacity-80 tracking-widest uppercase mb-8 text-center">
+                Use ← / → Arrow Keys or Mouse to Browse • Enter or Click to Launch
+            </p>
+
+            <!-- Horizontal Carousel -->
+            <div class="w-full relative flex items-center">
+                <button
+                    id="prev-btn"
+                    type="button"
+                    aria-label="Previous game"
+                    class="nav-arrow-btn hidden sm:flex items-center justify-center w-12 h-12 rounded-full mr-3 flex-shrink-0 text-xl font-bold"
+                >
+                    ‹
+                </button>
+
+                <div id="carousel-viewport" class="carousel-viewport flex-1 rounded-2xl">
+                    <div id="games-track" class="carousel-track"></div>
+                </div>
+
+                <button
+                    id="next-btn"
+                    type="button"
+                    aria-label="Next game"
+                    class="nav-arrow-btn hidden sm:flex items-center justify-center w-12 h-12 rounded-full ml-3 flex-shrink-0 text-xl font-bold"
+                >
+                    ›
+                </button>
+            </div>
+
+            <!-- Active Selection Readout -->
+            <div id="active-readout" class="mt-4 text-center text-sm text-purple-200 tracking-wide">
+                Selected: <span id="active-game-name" class="text-emerald-300 font-semibold"></span>
+            </div>
+        </main>
+
+        <!-- In-Page Full-Screen Game View -->
+        <section id="game-stage" class="hidden w-full max-w-5xl rounded-2xl p-4 sm:p-6 my-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-emerald-400 border-opacity-25">
+                <div>
+                    <div class="text-xs uppercase tracking-widest text-emerald-300 opacity-80">Now Playing</div>
+                    <h2 id="playing-title" class="text-2xl sm:text-3xl font-bold text-white"></h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        id="restart-game-btn"
+                        type="button"
+                        class="px-3.5 py-2 rounded-lg text-xs uppercase tracking-wider border border-purple-400 border-opacity-50 bg-indigo-900 bg-opacity-70 text-purple-200 hover:border-emerald-300 transition"
+                    >
+                        Restart
+                    </button>
+                    <button
+                        id="back-to-hub-btn"
+                        type="button"
+                        class="px-4 py-2 rounded-lg text-xs uppercase tracking-wider font-semibold border border-emerald-400 bg-emerald-500 bg-opacity-20 text-emerald-200 hover:bg-opacity-35 transition"
+                    >
+                        ← Back to Hub (Esc)
+                    </button>
+                </div>
+            </div>
+
+            <div id="game-mount" class="rounded-xl bg-black flex flex-col items-center justify-center p-2">
+                <canvas id="game-canvas" width="800" height="450" class="max-w-full rounded-lg"></canvas>
+            </div>
+
+            <p id="game-status-msg" class="mt-3 text-xs text-center text-emerald-200 opacity-75"></p>
+        </section>
+
+        <footer class="text-xs text-gray-400 text-center mt-8 opacity-75">
+            Manifest: <code class="text-emerald-300">games.json</code> / <code class="text-emerald-300">#games-manifest</code> • Scripts in <code class="text-emerald-300">games/</code> • Images in <code class="text-emerald-300">media/</code>
+        </footer>
     </div>
-    <div class="container mx-auto px-4 py-12">
-        <h1 class="text-6xl font-bold text-center mb-16">Games Hub</h1>
-        <ul id="games-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            <!-- Game buttons will be inserted here dynamically -->
-        </ul>
-    </div>
+
     <script>
-        // List of game HTML files in the 'games' folder
-        const games = [
-            { file: 'snake.html', name: 'Snake' },
-            { file: 'space_invaders.html', name: 'Space Invaders' },
-            { file: 'brick_blaster.html', name: 'Brick Blaster' },
-            { file: 'zuma.html', name: 'Cannon roller' },
-            { file: 'surfer.html', name: 'Surfer' }
-        ];
+        // Generate random stars for background
+        const starsLayer = document.getElementById('stars-layer');
+        for (let i = 0; i < 100; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            const size = `${(Math.random() * 3 + 1).toFixed(1)}px`;
+            star.style.width = size;
+            star.style.height = size;
+            star.style.left = `${Math.random() * 100}%`;
+            star.style.top = `${Math.random() * 100}%`;
+            star.style.animationDelay = `${(Math.random() * 5).toFixed(2)}s`;
+            starsLayer.appendChild(star);
+        }
 
-        // Get the games list container
-        const gamesList = document.getElementById('games-list');
+        // CRT post-processing shader implementing CRTCurveUV, DrawVignette, and DrawScanline
+        (function initCrtShader() {
+            const canvas = document.getElementById('crt-shader-canvas');
+            const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false });
+            if (!gl) return;
 
-        // Dynamically create game buttons
-        games.forEach(game => {
-            const li = document.createElement('li');
-            const a = document.createElement('a');
-            a.href = `games/${game.file}`;
-            a.className = 'game-link block p-8 rounded-xl text-2xl text-center font-semibold';
-            a.textContent = game.name;
-            li.appendChild(a);
-            gamesList.appendChild(li);
+            const vsSource = `
+                attribute vec2 a_pos;
+                varying vec2 v_uv;
+                void main() {
+                    v_uv = a_pos * 0.5 + 0.5;
+                    v_uv.y = 1.0 - v_uv.y;
+                    gl_Position = vec4(a_pos, 0.0, 1.0);
+                }
+            `;
+
+            const fsSource = `
+                precision mediump float;
+                varying vec2 v_uv;
+                uniform float iTime;
+                uniform vec2 iResolution;
+
+                vec2 CRTCurveUV( vec2 uv )
+                {
+                    uv = uv * 2.0 - 1.0;
+                    vec2 offset = abs( uv.yx ) / vec2( 6.0, 4.0 );
+                    uv = uv + uv * offset * offset;
+                    uv = uv * 0.5 + 0.5;
+                    return uv;
+                }
+
+                void DrawVignette( inout vec3 color, vec2 uv )
+                {
+                    float vignette = uv.x * uv.y * ( 1.0 - uv.x ) * ( 1.0 - uv.y );
+                    vignette = clamp( pow( 16.0 * vignette, 0.3 ), 0.0, 1.0 );
+                    color *= vignette;
+                }
+
+                void DrawScanline( inout vec3 color, vec2 uv )
+                {
+                    float scanline = clamp( 0.95 + 0.05 * cos( 3.14 * ( uv.y + 0.008 * iTime ) * 240.0 * 1.0 ), 0.0, 1.0 );
+                    float grille   = 0.85 + 0.15 * clamp( 1.5 * cos( 3.14 * uv.x * 640.0 * 1.0 ), 0.0, 1.0 );
+                    color *= scanline * grille * 1.2;
+                }
+
+                void main()
+                {
+                    vec2 uv = v_uv;
+                    vec2 crtUV = CRTCurveUV( uv );
+
+                    if ( crtUV.x < 0.0 || crtUV.x > 1.0 || crtUV.y < 0.0 || crtUV.y > 1.0 )
+                    {
+                        gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.92 );
+                        return;
+                    }
+
+                    vec3 color = vec3( 1.0, 1.0, 1.0 );
+                    DrawVignette( color, crtUV );
+                    DrawScanline( color, uv );
+
+                    float darkness = clamp( 1.0 - min( min( color.r, color.g ), color.b ) * 0.85, 0.0, 0.85 );
+                    gl_FragColor = vec4( 0.0, 0.0, 0.0, darkness );
+                }
+            `;
+
+            function compile(type, src) {
+                const s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                return s;
+            }
+
+            const prog = gl.createProgram();
+            gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+            gl.linkProgram(prog);
+            gl.useProgram(prog);
+
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+                -1, -1,  1, -1, -1,  1,
+                -1,  1,  1, -1,  1,  1
+            ]), gl.STATIC_DRAW);
+
+            const aPos = gl.getAttribLocation(prog, 'a_pos');
+            gl.enableVertexAttribArray(aPos);
+            gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+            const uTime = gl.getUniformLocation(prog, 'iTime');
+            const uRes = gl.getUniformLocation(prog, 'iResolution');
+
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+            function resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(window.innerWidth * dpr);
+                canvas.height = Math.floor(window.innerHeight * dpr);
+                gl.viewport(0, 0, canvas.width, canvas.height);
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            const start = performance.now();
+            function render(now) {
+                if (document.body.classList.contains('crt-enabled')) {
+                    gl.uniform1f(uTime, (now - start) * 0.001);
+                    gl.uniform2f(uRes, canvas.width, canvas.height);
+                    gl.clearColor(0, 0, 0, 0);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    gl.drawArrays(gl.TRIANGLES, 0, 6);
+                }
+                requestAnimationFrame(render);
+            }
+            requestAnimationFrame(render);
+        })();
+
+        const track = document.getElementById('games-track');
+        const viewport = document.getElementById('carousel-viewport');
+        const activeGameNameEl = document.getElementById('active-game-name');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const crtToggle = document.getElementById('crt-toggle');
+
+        const hubView = document.getElementById('hub-view');
+        const gameStage = document.getElementById('game-stage');
+        const gameMount = document.getElementById('game-mount');
+        const playingTitle = document.getElementById('playing-title');
+        const gameStatusMsg = document.getElementById('game-status-msg');
+        const backToHubBtn = document.getElementById('back-to-hub-btn');
+        const restartGameBtn = document.getElementById('restart-game-btn');
+
+        let games = [];
+        let cards = [];
+        let selectedIndex = 0;
+        let hasDragged = false;
+        let activeGameIndex = null;
+        let activeScriptTag = null;
+
+        async function loadGamesManifest() {
+            const fallback = JSON.parse(document.getElementById('games-manifest').textContent).games || [];
+            try {
+                const res = await fetch('games.json', { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data.games) && data.games.length > 0) {
+                        return data.games;
+                    }
+                }
+            } catch (_) {
+                // Use embedded fallback manifest when running offline or via file://
+            }
+            return fallback;
+        }
+
+        function setSelected(index, scrollIntoCenter = true) {
+            if (!games.length || !cards.length) return;
+            const clamped = Math.max(0, Math.min(games.length - 1, index));
+            selectedIndex = clamped;
+
+            cards.forEach((card, i) => {
+                card.classList.toggle('is-selected', i === selectedIndex);
+            });
+
+            activeGameNameEl.textContent = games[selectedIndex].name;
+
+            if (scrollIntoCenter) {
+                const targetCard = cards[selectedIndex];
+                const targetScrollLeft =
+                    targetCard.offsetLeft - (viewport.clientWidth - targetCard.clientWidth) / 2;
+                viewport.scrollTo({
+                    left: Math.max(0, targetScrollLeft),
+                    behavior: 'smooth'
+                });
+            }
+        }
+
+        function buildCarousel() {
+            track.innerHTML = '';
+            cards = games.map((game, index) => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'game-card text-left';
+                card.dataset.index = index;
+
+                const thumbWrap = document.createElement('div');
+                thumbWrap.className = 'game-thumb-wrap';
+
+                const fallback = document.createElement('div');
+                fallback.className = 'game-thumb-fallback';
+                fallback.textContent = game.image || game.name;
+
+                const shouldLoadImage = game.hasImage !== false && Boolean(game.image);
+                if (shouldLoadImage) {
+                    const img = document.createElement('img');
+                    img.src = game.image;
+                    img.alt = `${game.name} preview`;
+                    img.className = 'game-thumb';
+                    img.addEventListener('error', () => {
+                        img.style.display = 'none';
+                        fallback.style.display = 'flex';
+                    });
+                    thumbWrap.appendChild(img);
+                } else {
+                    fallback.style.display = 'flex';
+                }
+
+                thumbWrap.appendChild(fallback);
+
+                const body = document.createElement('div');
+                body.className = 'p-5 flex-1 flex flex-col items-center justify-center text-center w-full';
+
+                const title = document.createElement('span');
+                title.className = 'text-xl font-bold text-gray-100';
+                title.textContent = game.name;
+
+                const badge = document.createElement('span');
+                badge.className = 'mt-2 text-xs uppercase tracking-widest text-emerald-300 opacity-80';
+                badge.textContent = game.script;
+
+                body.appendChild(title);
+                body.appendChild(badge);
+
+                card.appendChild(thumbWrap);
+                card.appendChild(body);
+
+                card.addEventListener('mouseenter', () => {
+                    setSelected(index, false);
+                });
+
+                card.addEventListener('click', () => {
+                    if (hasDragged) return;
+                    setSelected(index, false);
+                    launchGame(index);
+                });
+
+                track.appendChild(card);
+                return card;
+            });
+
+            setSelected(0, false);
+        }
+
+        function cleanupGame() {
+            if (typeof window.cleanupGame === 'function') {
+                try { window.cleanupGame(); } catch (_) {}
+            }
+            if (typeof window.stopGame === 'function') {
+                try { window.stopGame(); } catch (_) {}
+            }
+            window.cleanupGame = null;
+            window.stopGame = null;
+            window.startGame = null;
+            window.initGame = null;
+
+            if (activeScriptTag && activeScriptTag.parentNode) {
+                activeScriptTag.parentNode.removeChild(activeScriptTag);
+                activeScriptTag = null;
+            }
+
+            gameMount.innerHTML = '<canvas id="game-canvas" width="800" height="450" class="max-w-full rounded-lg"></canvas>';
+        }
+
+        async function scriptExists(url) {
+            try {
+                const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+                return res.ok;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        async function launchGame(index) {
+            const game = games[index];
+            if (!game) return;
+
+            activeGameIndex = index;
+            cleanupGame();
+
+            hubView.classList.add('hidden');
+            gameStage.classList.remove('hidden');
+            playingTitle.textContent = game.name;
+            gameStatusMsg.textContent = `Checking ${game.script}...`;
+
+            const exists = await scriptExists(game.script);
+            if (!exists) {
+                gameStatusMsg.textContent = `Game script not found at "${game.script}".`;
+                return;
+            }
+
+            gameStatusMsg.textContent = `Loading ${game.script}...`;
+
+            const scriptEl = document.createElement('script');
+            scriptEl.src = `${game.script}?t=${Date.now()}`;
+            scriptEl.async = false;
+
+            scriptEl.onload = () => {
+                const container = document.getElementById('game-mount');
+                const canvas = document.getElementById('game-canvas');
+
+                if (typeof window.startGame === 'function') {
+                    window.startGame({ container, canvas });
+                } else if (typeof window.initGame === 'function') {
+                    window.initGame({ container, canvas });
+                }
+
+                gameStatusMsg.textContent = `Running ${game.script}`;
+            };
+
+            scriptEl.onerror = () => {
+                gameStatusMsg.textContent = `Failed to load ${game.script}.`;
+            };
+
+            activeScriptTag = scriptEl;
+            document.body.appendChild(scriptEl);
+        }
+
+        function returnToHub() {
+            cleanupGame();
+            activeGameIndex = null;
+            gameStage.classList.add('hidden');
+            hubView.classList.remove('hidden');
+            setSelected(selectedIndex, true);
+        }
+
+        window.returnToHub = returnToHub;
+
+        backToHubBtn.addEventListener('click', returnToHub);
+        restartGameBtn.addEventListener('click', () => {
+            if (activeGameIndex !== null) {
+                launchGame(activeGameIndex);
+            }
+        });
+
+        prevBtn.addEventListener('click', () => setSelected(selectedIndex - 1, true));
+        nextBtn.addEventListener('click', () => setSelected(selectedIndex + 1, true));
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && activeGameIndex !== null) {
+                e.preventDefault();
+                returnToHub();
+                return;
+            }
+
+            if (activeGameIndex === null) {
+                if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    setSelected(selectedIndex + 1, true);
+                } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    setSelected(selectedIndex - 1, true);
+                } else if (e.key === 'Enter' && document.activeElement !== crtToggle) {
+                    e.preventDefault();
+                    launchGame(selectedIndex);
+                }
+            }
+        });
+
+        // Mouse drag-to-scroll along horizontal carousel
+        let isMouseDown = false;
+        let startX = 0;
+        let startScrollLeft = 0;
+
+        viewport.addEventListener('mousedown', (e) => {
+            isMouseDown = true;
+            hasDragged = false;
+            viewport.classList.add('dragging');
+            startX = e.pageX - viewport.offsetLeft;
+            startScrollLeft = viewport.scrollLeft;
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!isMouseDown) return;
+            isMouseDown = false;
+            viewport.classList.remove('dragging');
+            setTimeout(() => { hasDragged = false; }, 50);
+        });
+
+        viewport.addEventListener('mousemove', (e) => {
+            if (!isMouseDown) return;
+            const x = e.pageX - viewport.offsetLeft;
+            if (Math.abs(x - startX) > 6) {
+                hasDragged = true;
+            }
+            const walk = (x - startX) * 1.4;
+            viewport.scrollLeft = startScrollLeft - walk;
+        });
+
+        viewport.addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                viewport.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+
+        crtToggle.addEventListener('click', () => {
+            const enabled = document.body.classList.toggle('crt-enabled');
+            crtToggle.textContent = `CRT Shader: ${enabled ? 'ON' : 'OFF'}`;
+        });
+
+        loadGamesManifest().then((loadedGames) => {
+            games = loadedGames;
+            buildCarousel();
         });
     </script>
 </body>

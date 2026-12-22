@@ -1,0 +1,44 @@
+{
+  "games": [
+    {
+      "id": "snake",
+      "name": "Hex Snake",
+      "script": "games/snake.js",
+      "image": "media/snake.png",
+      "hasImage": true,
+      "engine": "p5"
+    },
+    {
+      "id": "space_invaders",
+      "name": "Space Invaders",
+      "script": "games/space_invaders.js",
+      "image": "media/space_invaders.png",
+      "hasImage": true,
+      "engine": "custom"
+    },
+    {
+      "id": "brick_blaster",
+      "name": "Brick Blaster",
+      "script": "games/brick_blaster.js",
+      "image": "media/brick_blaster.png",
+      "hasImage": true,
+      "engine": "custom"
+    },
+    {
+      "id": "zuma",
+      "name": "Cannon Roller",
+      "script": "games/zuma.js",
+      "image": "media/zuma.png",
+      "hasImage": true,
+      "engine": "custom"
+    },
+    {
+      "id": "surfer",
+      "name": "Surfer",
+      "script": "games/surfer.js",
+      "image": "media/surfer.png",
+      "hasImage": true,
+      "engine": "custom"
+    }
+  ]
+}
